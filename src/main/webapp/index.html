@@ -1,0 +1,364 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Ubuntu System Monitor</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<header class="topbar">
+
+    <div>
+        <h1>Ubuntu System Monitor</h1>
+        <p>Server Performance & Health Dashboard</p>
+    </div>
+
+    <div class="status">
+        <span class="status-dot" id="statusDot"></span>
+        <span id="status">Connecting...</span>
+    </div>
+
+</header>
+
+<main class="container">
+
+    <section class="welcome">
+
+        <div>
+            <h2>System Overview</h2>
+            <p>Monitor your Ubuntu server in real time.</p>
+        </div>
+
+        <button type="button" onclick="loadMetrics()">
+            Refresh Data
+        </button>
+
+    </section>
+
+    <!-- Performance Cards -->
+
+    <section class="metrics-grid">
+
+        <article class="metric-card">
+            <p>CPU Usage</p>
+            <h2 id="cpu">--%</h2>
+
+            <div class="progress">
+                <div id="cpuBar"></div>
+            </div>
+
+            <small id="cpuName">Processor information</small>
+        </article>
+
+        <article class="metric-card">
+            <p>Memory Usage</p>
+            <h2 id="ram">--%</h2>
+
+            <div class="progress">
+                <div id="ramBar"></div>
+            </div>
+
+            <small id="ramDetails">--</small>
+        </article>
+
+        <article class="metric-card">
+            <p>Disk Usage</p>
+            <h2 id="disk">--%</h2>
+
+            <div class="progress">
+                <div id="diskBar"></div>
+            </div>
+
+            <small id="diskDetails">--</small>
+        </article>
+
+        <article class="metric-card">
+            <p>System Uptime</p>
+            <h2 id="uptime">--</h2>
+            <small>Since last boot</small>
+        </article>
+
+    </section>
+
+    <!-- System Information -->
+
+    <section class="panel">
+
+        <h2>System Information</h2>
+
+        <div class="info-grid">
+
+            <div>
+                <span>Hostname</span>
+                <strong id="hostname">--</strong>
+            </div>
+
+            <div>
+                <span>Operating System</span>
+                <strong id="os">--</strong>
+            </div>
+
+            <div>
+                <span>Architecture</span>
+                <strong id="architecture">--</strong>
+            </div>
+
+            <div>
+                <span>CPU Cores</span>
+                <strong id="cores">--</strong>
+            </div>
+
+            <div>
+                <span>Total RAM</span>
+                <strong id="totalRam">--</strong>
+            </div>
+
+            <div>
+                <span>Total Disk</span>
+                <strong id="totalDisk">--</strong>
+            </div>
+
+        </div>
+
+    </section>
+
+    <!-- Email Report -->
+
+    <section class="panel report-panel">
+
+        <h2>System Health Report</h2>
+
+        <p>
+            Generate a detailed HTML report and receive its link
+            directly in your email.
+        </p>
+
+        <form id="reportForm">
+
+            <label for="email">
+                Recipient Email Address
+            </label>
+
+            <input
+                type="email"
+                id="email"
+                placeholder="Enter your email address"
+                required
+            >
+
+            <button type="submit" id="sendButton">
+                Generate &amp; Send Report
+            </button>
+
+        </form>
+
+        <p id="reportMessage" class="message"
+           aria-live="polite"></p>
+
+    </section>
+
+    <p class="last-updated" id="lastUpdated">
+        Waiting for system data...
+    </p>
+
+</main>
+
+<script>
+
+let latestMetrics = null;
+
+function formatUptime(seconds) {
+
+    const total = Number(seconds) || 0;
+
+    const days = Math.floor(total / 86400);
+    const hours = Math.floor((total % 86400) / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+
+    return `${days}d ${hours}h ${minutes}m`;
+}
+
+function setProgress(elementId, value) {
+
+    const percentage = Math.max(
+        0,
+        Math.min(100, Number(value) || 0)
+    );
+
+    document.getElementById(elementId).style.width =
+        percentage + "%";
+}
+
+function displayValue(id, value) {
+
+    document.getElementById(id).textContent =
+        value === undefined || value === null ? "--" : value;
+}
+
+async function loadMetrics() {
+
+    const status = document.getElementById("status");
+    const statusDot = document.getElementById("statusDot");
+
+    try {
+
+        const response = await fetch("api/system-info", {
+            cache: "no-store"
+        });
+
+        if (!response.ok) {
+            throw new Error("HTTP " + response.status);
+        }
+
+        const data = await response.json();
+
+        latestMetrics = data;
+
+        displayValue("cpu", Number(data.cpuUsage).toFixed(1) + "%");
+        displayValue("ram", Number(data.memoryUsage).toFixed(1) + "%");
+        displayValue("disk", Number(data.diskUsage).toFixed(1) + "%");
+
+        setProgress("cpuBar", data.cpuUsage);
+        setProgress("ramBar", data.memoryUsage);
+        setProgress("diskBar", data.diskUsage);
+
+        displayValue("cpuName", data.cpuName);
+
+        displayValue(
+            "ramDetails",
+            `${data.usedRAM} GB used of ${data.totalRAM} GB`
+        );
+
+        displayValue(
+            "diskDetails",
+            `${data.usedDisk} GB used of ${data.totalDisk} GB`
+        );
+
+        displayValue(
+            "uptime",
+            formatUptime(data.uptimeSeconds)
+        );
+
+        displayValue("hostname", data.hostname);
+
+        displayValue(
+            "os",
+            `${data.osName} ${data.osVersion}`
+        );
+
+        displayValue("architecture", data.osArchitecture);
+        displayValue("cores", data.cpuCores);
+
+        displayValue("totalRam", data.totalRAM + " GB");
+        displayValue("totalDisk", data.totalDisk + " GB");
+
+        status.textContent = "Online";
+        statusDot.classList.add("online");
+
+        document.getElementById("lastUpdated").textContent =
+            "Last updated: " + new Date().toLocaleString();
+
+    } catch (error) {
+
+        latestMetrics = null;
+
+        status.textContent = "Offline";
+        statusDot.classList.remove("online");
+
+        document.getElementById("lastUpdated").textContent =
+            "Unable to load system information: " + error.message;
+    }
+}
+
+document.getElementById("reportForm").addEventListener(
+    "submit",
+    async function(event) {
+
+        event.preventDefault();
+
+        const button = document.getElementById("sendButton");
+        const message = document.getElementById("reportMessage");
+
+        const email = document.getElementById("email").value.trim();
+
+        if (!latestMetrics) {
+
+            message.textContent =
+                "System metrics are unavailable. Please refresh first.";
+
+            return;
+        }
+
+        button.disabled = true;
+        button.textContent = "Generating Report...";
+
+        message.textContent = "Please wait while your report is generated.";
+
+        try {
+
+            const response = await fetch("api/reports", {
+
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify({
+                    email: email,
+                    metrics: latestMetrics
+                })
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    result.error || "Report generation failed."
+                );
+            }
+
+            message.textContent = "";
+
+            const link = document.createElement("a");
+
+            link.href = result.reportUrl;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.textContent = "View HTML Report";
+
+            message.append(
+                "Report emailed successfully! ",
+                link
+            );
+
+        } catch (error) {
+
+            message.textContent = "Error: " + error.message;
+
+        } finally {
+
+            button.disabled = false;
+
+            button.textContent = "Generate & Send Report";
+        }
+    }
+);
+
+// Load metrics when dashboard opens.
+loadMetrics();
+
+// Refresh metrics every 10 seconds.
+setInterval(loadMetrics, 10000);
+
+</script>
+
+</body>
+</html>
