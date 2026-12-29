@@ -1,3 +1,4 @@
+
 <?xml version="1.0" encoding="UTF-8"?>
 <web-app xmlns="https://jakarta.ee/xml/ns/jakartaee"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -5,15 +6,5 @@
          version="5.0">
 
     <display-name>Ubuntu System Monitor</display-name>
-
-    <servlet>
-        <servlet-name>SystemMonitorServlet</servlet-name>
-        <servlet-class>com.monitor.SystemMonitorServlet</servlet-class>
-    </servlet>
-
-    <servlet-mapping>
-        <servlet-name>SystemMonitorServlet</servlet-name>
-        <url-pattern>/api/system-info</url-pattern>
-    </servlet-mapping>
 
 </web-app>
